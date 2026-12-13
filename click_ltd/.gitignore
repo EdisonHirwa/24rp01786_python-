@@ -1,0 +1,27 @@
+# Secrets and local environment configuration
+.env
+.env.*
+!.env.example
+
+# Python bytecode and virtual environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Test and coverage output
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Locally generated application output
+exports/*.xlsx
+Online_Pictures/
+instance/
+*.log
+
+# Local editor and operating-system files
+*~
+.DS_Store
+Thumbs.db
