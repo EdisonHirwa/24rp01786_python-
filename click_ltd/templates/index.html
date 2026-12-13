@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>The Click Ltd — Amazon.com Product Finder</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <span class="brand-badge" aria-hidden="true">TC</span>
+        <div>
+          <h1>The Click Ltd</h1>
+          <p class="subtitle">Kigali City Tower (KCT), 8th Floor &bull; Nyarugenge, Kigali, Rwanda</p>
+        </div>
+      </div>
+      <div class="commission-pill">
+        <span>Amazon.com Bridge</span>
+        <strong>+10% Commission</strong>
+      </div>
+    </div>
+  </header>
+
+  <main class="container page-main">
+    <section class="card search-card" aria-labelledby="search-heading">
+      <div class="card-header">
+        <h2 id="search-heading">Search Amazon.com Products</h2>
+        <p>Enter a product name to fetch live Amazon listings, calculate the 10% Click Ltd commission fee, save pictures into <code>Online_Pictures</code>, and generate your Excel report on Desktop.</p>
+      </div>
+
+      {% if error %}
+      <div id="form-error" class="alert alert-error" role="alert" tabindex="-1">
+        <strong>Unable to complete search:</strong> {{ error }}
+      </div>
+      {% endif %}
+
+      <search>
+        <form id="product-search-form" action="{{ url_for('search_products') }}" method="POST" novalidate>
+          <div class="form-grid">
+            <div class="field field-full">
+              <label for="product_name">Product Name <span aria-hidden="true">*</span></label>
+              <input
+                type="search"
+                id="product_name"
+                name="product_name"
+                value="{{ search_term }}"
+                placeholder="e.g., wireless headphones, dell laptop, smartwatch"
+                required
+                autocorrect="off"
+                autocapitalize="none"
+                spellcheck="false"
+                enterkeyhint="search"
+                aria-describedby="product-help product-error"
+              >
+              <span id="product-help" class="hint">Searches live listings on www.amazon.com via Rainforest API.</span>
+              <span id="product-error" class="field-error" aria-live="polite"></span>
+            </div>
+
+            <div class="checkbox-row field-full">
+              <input type="checkbox" id="enrich_sellers" name="enrich_sellers" {% if enrich_sellers %}checked{% endif %}>
+              <label for="enrich_sellers">Fetch deep Amazon Buy Box seller names for top products (uses extra Rainforest API credits)</label>
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" id="submit-btn" class="btn-primary">
+              Search Amazon &amp; Export Excel
+            </button>
+            <div id="loading-status" class="status-text" role="status" aria-live="polite"></div>
+          </div>
+        </form>
+      </search>
+    </section>
+
+    {% if export_info %}
+    <section class="card export-banner" aria-labelledby="export-heading">
+      <div class="export-details">
+        <h2 id="export-heading">Export Complete: {{ summary.count }} Products Retrieved</h2>
+        <ul class="export-paths">
+          {% if export_info.desktop_path %}
+          <li><strong>Desktop Excel Saved:</strong> <code>{{ export_info.desktop_path }}</code></li>
+          {% endif %}
+          <li><strong>Workspace Copy:</strong> <code>{{ export_info.export_path }}</code></li>
+          <li><strong>Pictures Folder:</strong> <code>{{ export_info.pictures_dir }}</code></li>
+        </ul>
+      </div>
+      <div class="export-actions">
+        <a
+          id="excel-download-link"
+          class="btn-secondary"
+          href="{{ url_for('download_excel', filename=export_info.filename) }}"
+          download="{{ export_info.filename }}"
+        >
+          Download {{ export_info.filename }}
+        </a>
+      </div>
+    </section>
+    {% endif %}
+
+    {% if summary %}
+    <section class="summary-grid" aria-label="Search Pricing Summary">
+      <article class="stat-card">
+        <span class="stat-label">Products Found</span>
+        <strong class="stat-value">{{ summary.count }}</strong>
+      </article>
+      <article class="stat-card">
+        <span class="stat-label">Sum of Base Prices</span>
+        <strong class="stat-value">${{ "%.2f"|format(summary.total_base) }}</strong>
+      </article>
+      <article class="stat-card">
+        <span class="stat-label">Total Click Ltd Commission (10%)</span>
+        <strong class="stat-value">${{ "%.2f"|format(summary.total_commission) }}</strong>
+      </article>
+      <article class="stat-card">
+        <span class="stat-label">Combined Total Price</span>
+        <strong class="stat-value">${{ "%.2f"|format(summary.total_combined) }}</strong>
+      </article>
+    </section>
+    {% endif %}
+
+    {% if products is not none %}
+    <section class="card results-card" aria-labelledby="results-table-caption">
+      {% if products %}
+      <div tabindex="0" role="region" aria-labelledby="results-table-caption" class="table-wrapper">
+        <table class="products-table">
+          <caption id="results-table-caption">
+            Amazon.com Results for &ldquo;{{ search_term }}&rdquo; ({{ products|length }} items)
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Preview</th>
+              <th scope="col">Product_Name</th>
+              <th scope="col" class="num">Product_Price</th>
+              <th scope="col" class="num">Commission_fee (10%)</th>
+              <th scope="col" class="num">Total_price</th>
+              <th scope="col">global_rating</th>
+              <th scope="col">retailer_name</th>
+              <th scope="col">Retailer_email</th>
+              <th scope="col">Product_picture_name</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in products %}
+            <tr>
+              <td class="thumb-cell">
+                {% if item.Product_picture_name and item.Product_picture_name != 'unavailable' %}
+                <img
+                  src="{{ url_for('serve_picture', filename=item.Product_picture_name) }}"
+                  alt="{{ item.Product_Name }}"
+                  class="product-thumb"
+                  loading="lazy"
+                  width="56"
+                  height="56"
+                >
+                {% else %}
+                <span class="no-thumb">No image</span>
+                {% endif %}
+              </td>
+              <th scope="row" class="product-title-cell">
+                {% if item.product_link %}
+                <a href="{{ item.product_link }}" target="_blank" rel="noopener noreferrer">{{ item.Product_Name }}</a>
+                {% else %}
+                {{ item.Product_Name }}
+                {% endif %}
+              </th>
+              <td class="num">${{ "%.2f"|format(item.Product_Price) }}</td>
+              <td class="num commission-cell">${{ "%.2f"|format(item.Commission_fee) }}</td>
+              <td class="num total-cell">${{ "%.2f"|format(item.Total_price) }}</td>
+              <td>
+                {% if item.global_rating != 'N/A' %}
+                <span class="rating-badge">{{ item.global_rating }} / 5</span>
+                {% else %}
+                N/A
+                {% endif %}
+              </td>
+              <td>{{ item.retailer_name }}</td>
+              <td class="email-cell">{{ item.Retailer_email }}</td>
+              <td class="pic-name-cell"><code>{{ item.Product_picture_name }}</code></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="empty-state">No priced Amazon.com products were returned for &ldquo;{{ search_term }}&rdquo;. Try a broader product name.</p>
+      {% endif %}
+    </section>
+    {% endif %}
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>The Click Ltd &mdash; 8th Floor, Kigali City Tower (KCT), Nyarugenge District, Kigali, Rwanda</p>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      const form = document.getElementById('product-search-form');
+      if (!form) return;
+
+      const submitBtn = document.getElementById('submit-btn');
+      const loadingStatus = document.getElementById('loading-status');
+      const fields = Array.from(form.querySelectorAll('input[required]'));
+
+      function getErrorSpan(input) {
+        const describedBy = (input.getAttribute('aria-describedby') || '').split(/\s+/);
+        for (const id of describedBy) {
+          const el = document.getElementById(id);
+          if (el && el.classList.contains('field-error')) return el;
+        }
+        return null;
+      }
+
+      function validateField(input) {
+        const errorEl = getErrorSpan(input);
+        const value = input.value.trim();
+        let message = '';
+        if (!value) {
+          const label = form.querySelector(`label[for="${input.id}"]`);
+          const labelText = label ? label.textContent.replace('*', '').trim() : 'This field';
+          message = `${labelText} is required.`;
+        }
+        input.setCustomValidity(message);
+        if (message) {
+          input.setAttribute('aria-invalid', 'true');
+          if (errorEl) errorEl.textContent = message;
+          return false;
+        }
+        input.removeAttribute('aria-invalid');
+        if (errorEl) errorEl.textContent = '';
+        return true;
+      }
+
+      fields.forEach((input) => {
+        let touched = false;
+        input.addEventListener('blur', () => {
+          touched = true;
+          validateField(input);
+        });
+        input.addEventListener('input', () => {
+          if (touched || input.getAttribute('aria-invalid') === 'true') {
+            validateField(input);
+          }
+        });
+      });
+
+      form.addEventListener('submit', (event) => {
+        let firstInvalid = null;
+        fields.forEach((input) => {
+          const valid = validateField(input);
+          if (!valid && !firstInvalid) {
+            firstInvalid = input;
+          }
+        });
+
+        if (firstInvalid) {
+          event.preventDefault();
+          firstInvalid.focus();
+          return;
+        }
+
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Searching Amazon.com...';
+        loadingStatus.textContent = 'Connecting to Amazon.com via Rainforest API, downloading images, and generating Excel file...';
+      });
+    })();
+  </script>
+</body>
+</html>
